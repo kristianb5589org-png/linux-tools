@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "=== System Snapshot ==="
+echo "Host:   $(hostname) ($(uname -m))"
+echo "OS:     $(lsb_release -ds 2>/dev/null || uname -sr)"
+echo "Kernel: $(uname -r)"
+echo "Uptime: $(uptime -p)"
+echo ""
+echo "=== Memory ==="
+free -h | awk '/^Mem:/ {printf "RAM: %s used / %s total (available: %s)\n", $3, $2, $7}'
+echo ""
+echo "=== GPU ==="
+lspci | grep -iE 'vga|3d|display' || echo "No PCI display device found"
+echo ""
+echo "=== Disk Usage (/) ==="
+df -h / | awk 'NR==2 {printf "Root (/): %s used / %s total (%s)\n", $3, $2, $5}'

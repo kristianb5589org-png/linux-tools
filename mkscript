@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import stat
+import sys
+from pathlib import Path
+
+BASH_TEMPLATE = """#!/usr/bin/env bash
+set -euo pipefail
+
+main() {
+    echo "Running %s..."
+}
+
+main "$@"
+"""
+
+PYTHON_TEMPLATE = """#!/usr/bin/env python3
+import sys
+
+
+def main() -> int:
+    print("Running %s...")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+"""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Create an executable Bash or Python script.")
+    parser.add_argument("name", help="Output filename (e.g., cleanup.sh or helper.py)")
+    parser.add_argument(
+        "--lang",
+        choices=["bash", "python"],
+        help="Script type (inferred from .sh or .py extension if omitted)",
+    )
+    args = parser.parse_args()
+
+    path = Path(args.name)
+    lang = args.lang
+    if not lang:
+        if path.suffix == ".py":
+            lang = "python"
+        elif path.suffix == ".sh":
+            lang = "bash"
+        else:
+            print("Specify --lang bash or --lang python, or use a .sh / .py extension.", file=sys.stderr)
+            return 1
+
+    if path.exists():
+        print(f"File already exists: {path}", file=sys.stderr)
+        return 1
+
+    template = PYTHON_TEMPLATE if lang == "python" else BASH_TEMPLATE
+    path.write_text(template % path.name, encoding="utf-8")
+
+    current_mode = path.stat().st_mode
+    path.chmod(current_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    print(f"Created executable {lang} script: {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+filter="${1:-}"
+echo "Listening TCP/UDP sockets:"
+if command -v ss >/dev/null 2>&1; then
+    if [[ -n "$filter" ]]; then
+        ss -tulnp | grep -iE "State|$filter"
+    else
+        ss -tulnp
+    fi
+else
+    echo "Error: 'ss' is not installed." >&2
+    exit 1
+fi

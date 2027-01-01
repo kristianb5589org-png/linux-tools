@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: dewrtie <file> [file2 ...]" >&2
+    exit 1
+fi
+
+for target in "$@"; do
+    if [[ ! -e "$target" ]]; then
+        echo "dewrtie: cannot access '$target': No such file or directory" >&2
+        exit 1
+    fi
+    chmod -w "$target"
+    echo "Removed write permission: $target"
+done

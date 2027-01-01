@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+force=0
+targets=()
+
+usage() {
+    cat <<EOF
+Usage: Clear [-y|--yes] <file|folder> [target2 ...]
+
+Empties file contents (0 bytes) or deletes everything inside folder(s)
+without deleting the file or folder itself.
+
+Options:
+  -y, --yes     Skip confirmation prompt
+  -h, --help    Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -y|--yes)
+            force=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --)
+            shift
+            targets+=("$@")
+            break
+            ;;
+        -*)
+            echo "Clear: unknown option '$1'" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            targets+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#targets[@]} -eq 0 ]]; then
+    usage >&2
+    exit 1
+fi
+
+for target in "${targets[@]}"; do
+    if [[ ! -e "$target" && ! -L "$target" ]]; then
+        echo "Clear: cannot access '$target': No such file or directory" >&2
+        exit 1
+    fi
+done
+
+if [[ $force -eq 0 ]]; then
+    echo "About to clear contents of: ${targets[*]}"
+    read -r -p "Are you sure? [y/N] " reply
+    case "$reply" in
+        [yY]|[yY][eE][sS])
+            ;;
+        *)
+            echo "Aborted."
+            exit 0
+            ;;
+    esac
+fi
+
+for target in "${targets[@]}"; do
+    if [[ -d "$target" && ! -L "$target" ]]; then
+        # Remove all regular/hidden entries inside the directory keeping '.' and '..'
+        find "$target" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+        echo "Cleared folder contents: $target"
+    else
+        : > "$target"
+        echo "Cleared file contents: $target"
+    fi
+done

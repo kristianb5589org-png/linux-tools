@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<EOF
+Usage: group <command> [args...]
+
+Group & Membership Commands:
+  list                          List all system groups
+  info <group>                  Show details (GID and members) of a group
+  user <username>               Show which groups a user belongs to
+  create <group> [gid]          Create a new group (optionally with a specific GID)
+  delete <group>                Delete a group
+  rename <old_name> <new_name>  Rename an existing group
+  setgid <group> <new_gid>      Change a group's GID
+  add <user> <group>            Add a user to a group
+  remove <user> <group>         Remove a user from a group
+  admin <user> <group>          Set a user as a group administrator
+
+File & Folder Group Permission Commands:
+  own <group> <target...>       Set the group owner of file(s)/folder(s) (chgrp)
+  grant <rwx> <target...>       Add group permissions (e.g., rwx, rw, rx, w, x)
+  revoke <rwx> <target...>      Remove group permissions (e.g., w, x, rwx)
+  setperm <rwx> <target...>     Set exact group permissions (e.g., rwx, rw, r-, ---)
+EOF
+}
+
+check_targets() {
+    if [[ $# -eq 0 ]]; then
+        echo "Error: specify at least one file or folder." >&2
+        exit 1
+    fi
+    for target in "$@"; do
+        if [[ ! -e "$target" ]]; then
+            echo "group: cannot access '$target': No such file or directory" >&2
+            exit 1
+        fi
+    done
+}
+
+if [[ $# -eq 0 ]]; then
+    usage
+    exit 1
+fi
+
+cmd="$1"
+shift
+
+case "$cmd" in
+    list)
+        cut -d: -f1 /etc/group | sort
+        ;;
+    info)
+        [[ $# -lt 1 ]] && { echo "Usage: group info <group>" >&2; exit 1; }
+        getent group "$1" || { echo "Group '$1' not found." >&2; exit 1; }
+        ;;
+    user)
+        [[ $# -lt 1 ]] && { echo "Usage: group user <username>" >&2; exit 1; }
+        id "$1"
+        ;;
+    create)
+        [[ $# -lt 1 ]] && { echo "Usage: group create <group> [gid]" >&2; exit 1; }
+        if [[ $# -ge 2 ]]; then
+            sudo groupadd -g "$2" "$1"
+        else
+            sudo groupadd "$1"
+        fi
+        echo "Created group: $1"
+        ;;
+    delete)
+        [[ $# -lt 1 ]] && { echo "Usage: group delete <group>" >&2; exit 1; }
+        sudo groupdel "$1"
+        echo "Deleted group: $1"
+        ;;
+    rename)
+        [[ $# -lt 2 ]] && { echo "Usage: group rename <old_name> <new_name>" >&2; exit 1; }
+        sudo groupmod -n "$2" "$1"
+        echo "Renamed group '$1' -> '$2'"
+        ;;
+    setgid)
+        [[ $# -lt 2 ]] && { echo "Usage: group setgid <group> <new_gid>" >&2; exit 1; }
+        sudo groupmod -g "$2" "$1"
+        echo "Updated GID for '$1' to $2"
+        ;;
+    add)
+        [[ $# -lt 2 ]] && { echo "Usage: group add <user> <group>" >&2; exit 1; }
+        sudo usermod -aG "$2" "$1"
+        echo "Added '$1' to group '$2' (log out and back in for it to take effect)."
+        ;;
+    remove)
+        [[ $# -lt 2 ]] && { echo "Usage: group remove <user> <group>" >&2; exit 1; }
+        sudo gpasswd -d "$1" "$2"
+        ;;
+    admin)
+        [[ $# -lt 2 ]] && { echo "Usage: group admin <user> <group>" >&2; exit 1; }
+        sudo gpasswd -A "$1" "$2"
+        echo "Set '$1' as administrator for group '$2'."
+        ;;
+    own)
+        [[ $# -lt 2 ]] && { echo "Usage: group own <group> <target...>" >&2; exit 1; }
+        grp="$1"
+        shift
+        check_targets "$@"
+        chgrp "$grp" "$@"
+        echo "Set group '$grp' on: $*"
+        ;;
+    grant)
+        [[ $# -lt 2 ]] && { echo "Usage: group grant <rwx> <target...>" >&2; exit 1; }
+        perms="$1"
+        shift
+        check_targets "$@"
+        chmod "g+$perms" "$@"
+        echo "Granted group permissions (+$perms) on: $*"
+        ;;
+    revoke)
+        [[ $# -lt 2 ]] && { echo "Usage: group revoke <rwx> <target...>" >&2; exit 1; }
+        perms="$1"
+        shift
+        check_targets "$@"
+        chmod "g-$perms" "$@"
+        echo "Revoked group permissions (-$perms) on: $*"
+        ;;
+    setperm)
+        [[ $# -lt 2 ]] && { echo "Usage: group setperm <rwx> <target...>" >&2; exit 1; }
+        perms="$1"
+        shift
+        check_targets "$@"
+        chmod "g=$perms" "$@"
+        echo "Set exact group permissions (=$perms) on: $*"
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $cmd" >&2
+        usage
+        exit 1
+        ;;
+esac

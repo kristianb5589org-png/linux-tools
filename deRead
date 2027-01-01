@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -eq 0 ]]; then
+    echo "Usage: deRead <file> [file2 ...]" >&2
+    exit 1
+fi
+
+for target in "$@"; do
+    if [[ ! -e "$target" ]]; then
+        echo "deRead: cannot access '$target': No such file or directory" >&2
+        exit 1
+    fi
+    chmod -r "$target"
+    echo "Removed read permission: $target"
+done
