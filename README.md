@@ -1,5 +1,13 @@
 # Linux Tools
 
+> Note:
+> For a quicker setup, download the build.sh file and run this inside the folder you downloaded the script.
+```bash
+chmod +x build.sh
+./build.sh
+```
+> It isnt tested so run it with sudo if the script runs into a permission error
+
 A collection of lightweight, keyboard-friendly Bash and Python CLI utilities built for Ubuntu Linux and placed in `~/.local/bin`.
 
 ## Included Tools
